@@ -1,21 +1,12 @@
 # SwiftSemVer
 
-A spec-correct [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) parser and comparator, packaged as a dependency-free Swift library.
+A Swift package for parsing and comparing [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) strings. No dependencies, builds on macOS and Linux.
 
 ![CI](https://github.com/roekdee/SwiftSemVer/actions/workflows/ci.yml/badge.svg)
 
-## Features
+## Install
 
-- **Failable and throwing parsing** — `SemanticVersion("1.2.3")` returns `nil`, while `SemanticVersion(throwing:)` reports exactly why a string is invalid via `ParsingError`.
-- **Spec-correct precedence** — numeric prerelease identifiers compare numerically, alphanumeric ones lexically, numeric always sorts below alphanumeric, prerelease versions sort below their release, and build metadata is ignored for comparison.
-- **Full SemVer surface** — `major` / `minor` / `patch`, dot-separated `prerelease` identifiers, and `build` metadata.
-- **Conforms to** `Comparable`, `Equatable`, `Hashable`, `CustomStringConvertible`, `LosslessStringConvertible`, and `Sendable`.
-- **Convenience bump helpers** — `bumping(.major/.minor/.patch)`, `withPrerelease(_:)`, and `release()`.
-- **Zero dependencies**, builds on Linux and macOS.
-
-## Installation
-
-Add the package to your `Package.swift`:
+In your `Package.swift`:
 
 ```swift
 dependencies: [
@@ -23,67 +14,52 @@ dependencies: [
 ],
 ```
 
-Then add `SwiftSemVer` to your target's dependencies:
-
-```swift
-.target(
-    name: "YourTarget",
-    dependencies: ["SwiftSemVer"]
-),
-```
+Then add `SwiftSemVer` to the target that needs it.
 
 ## Usage
+
+There are two ways to parse: the failable `init` returns `nil`, and `init(throwing:)` throws a `ParsingError` that tells you what was wrong.
 
 ```swift
 import SwiftSemVer
 
-// Parse (failable)
 let version = SemanticVersion("1.4.2-beta.1+exp.sha.5114f85")!
-print(version.major)       // 1
-print(version.prerelease)  // ["beta", "1"]
-print(version.build)       // ["exp", "sha", "5114f85"]
+version.major       // 1
+version.prerelease  // ["beta", "1"]
+version.build       // ["exp", "sha", "5114f85"]
 
-// Parse (throwing) with a descriptive error
 do {
     _ = try SemanticVersion(throwing: "1.2")
 } catch {
     print(error) // Invalid core version '1.2': expected 'major.minor.patch'.
 }
 
-// Compare — precedence follows the SemVer spec
-SemanticVersion("1.0.0-alpha")! < SemanticVersion("1.0.0-alpha.1")!  // true
-SemanticVersion("1.0.0-beta.2")! < SemanticVersion("1.0.0-beta.11")! // true (numeric)
-SemanticVersion("1.0.0-rc.1")! < SemanticVersion("1.0.0")!           // true
+// Comparison follows the spec
+SemanticVersion("1.0.0-beta.2")! < SemanticVersion("1.0.0-beta.11")!  // true (numeric)
+SemanticVersion("1.0.0-rc.1")!   < SemanticVersion("1.0.0")!          // true
 SemanticVersion("1.0.0+build.1")! == SemanticVersion("1.0.0+build.2")! // true (build ignored)
 
-// Sort
-["2.0.0", "1.0.0-alpha", "1.0.0"]
-    .compactMap(SemanticVersion.init)
-    .sorted()
-    .map(\.description) // ["1.0.0-alpha", "1.0.0", "2.0.0"]
-
-// Bump (returns new values — never mutates)
+// Bumps return new values, they don't mutate
 let current = SemanticVersion("1.4.2")!
-current.bumping(.major) // 2.0.0
-current.bumping(.minor) // 1.5.0
-current.bumping(.patch) // 1.4.3
-
-// Build a prerelease of the next minor
-current.bumping(.minor).withPrerelease(["rc", "1"]) // 1.5.0-rc.1
+current.bumping(.minor)                              // 1.5.0
+current.bumping(.minor).withPrerelease(["rc", "1"])  // 1.5.0-rc.1
 ```
 
-## Run tests
+It conforms to `Comparable`, `Equatable`, `Hashable`, `CustomStringConvertible`, `LosslessStringConvertible`, and `Sendable`, so it slots into sorts, sets, and dictionaries without extra work.
+
+## Test
 
 ```bash
 swift test
 ```
 
-## Tech
+## Notes
 
-- Swift 5.9+ (`swift-tools-version:5.9`)
-- Swift Package Manager
-- XCTest
-- No third-party dependencies
+I leaned on Swift's value semantics here on purpose — the type is a struct and every bump returns a new value, which matches how versions actually behave (you don't "edit" 1.4.2 into 1.5.0, you derive it). The throwing initializer exists because a plain `nil` from the failable one wasn't enough when I was debugging malformed input.
+
+Build metadata is parsed and kept but deliberately ignored for ordering, per the spec, which can surprise you the first time `==` returns true for two strings that look different. If I extend it, version ranges are the obvious next piece.
+
+Built with Swift 5.9 and XCTest.
 
 ## License
 
