@@ -22,7 +22,7 @@ extension SemanticVersion {
     /// - Parameter string: The version string to parse.
     /// - Throws: ``ParsingError`` if the string is not a valid SemVer 2.0.0 string.
     public init(throwing string: String) throws {
-        let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = String(string.drop(while: \.isWhitespace).reversed().drop(while: \.isWhitespace).reversed())
         guard !trimmed.isEmpty else {
             throw ParsingError.empty
         }
